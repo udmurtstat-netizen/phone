@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Телефонный справочник</title>
+    <link rel="stylesheet" href="css/style.css">
+    <!-- Firebase SDK -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+    <style>
+    .btn-edit-department {
+        background-color: #033393ff;
+        color: white !important;
+        border: none !important;
+        padding: 12px 20px !important;
+        border-radius: 8px !important;
+        cursor: pointer !important;
+        font-size: 14px !important;
+        font-weight: 600 !important;
+        transition: all 0.3s ease !important;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3) !important;
+        margin-left: 10px !important;
+    }
+    .btn-edit-department:hover {
+        background-color: #011e56ff;
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4) !important;
+    }
+    .loading {
+        text-align: center;
+        padding: 20px;
+        color: #666;
+    }
+    .error-message {
+        background: #ffeaa7;
+        padding: 15px;
+        border-radius: 8px;
+        margin: 10px 0;
+        text-align: center;
+    }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Телефонный справочник</h1>
+        </header>
+        
+        <div class="search">
+            <div id="adminPanel" class="admin-panel" style="display: none;">
+                <div class="admin-info">
+                    <span id="adminEmail"></span>
+                    <button class="btn-logout" onclick="adminLogout()">Выйти</button>
+                </div>
+            </div>
+            
+            <div class="admin" id="adminAuth">
+                <button class="admin-btn" id="btnAdmin">Вход для администратора</button>
+            </div>
+            
+            <div class="search-form">
+                <input class="search-input" id="searchInput" type="text" 
+                       placeholder="Поиск по должности, ФИО, номеру телефона">
+                
+                <select class="search-input" id="departmentSelect">
+                    <option value="all">📁 Все отделы</option>
+                </select>
+                
+                <button type="button" class="btn-add-contact" id="addContactBtn" style="display: none;">Добавить контакт</button>
+                <button type="button" class="btn-add-department" id="addDepartmentBtn" style="display: none;">Добавить отдел</button>
+                <button type="button" class="btn-edit-department" id="editDepartmentBtn" style="display: none;">✏️ Редактировать отдел</button>
+            </div>
+
+            <div class="current-department" id="currentDepartmentInfo" style="display: none;">
+                <h3>📂 <span id="currentDepartmentName"></span></h3>
+                <span id="currentDepartmentContacts"></span>
+            </div>
+        </div>
+
+        <div id="loadingContacts" class="loading">Загрузка контактов...</div>
+        <div id="errorMessage" class="error-message" style="display: none;"></div>
+        
+        <table style="display: none;">
+            <thead>
+                <tr>
+                    <th>Должность</th>
+                    <th>ФИО</th>
+                    <th>№ Телефона</th>
+                    <th>№ Внутреннего телефона</th>
+                    <th>№ Комнаты</th>
+                    <th>Этаж</th>
+                    <th>Отдел</th>
+                    <!-- УБРАЛИ class="actions-column" и добавили id -->
+                    <th id="actionsColumnHeader" style="display: none;">Действия</th>
+                </tr>
+            </thead>
+            <tbody id="contactsTableBody">
+            </tbody>
+        </table>
+
+        <!-- Модальные окна -->
+        <!-- Окно для добавления/редактирования контакта -->
+        <div class="modal" id="contactModal">
+            <div class="modal-content">
+                <h2 id="modalContactTitle">Добавить контакт</h2>
+                <form class="modal-form" id="contactForm">
+                    <input type="hidden" id="contactId">
+                    <div class="form-group">
+                        <label for="dolzhnost">Должность *</label>
+                        <input required type="text" id="dolzhnost">
+                    </div>
+                    <div class="form-group">
+                        <label for="name">ФИО *</label>
+                        <input required type="text" id="name">
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">№ Телефона *</label>
+                        <input required type="text" id="phone">
+                    </div>
+                    <div class="form-group">
+                        <label for="inPhone">№ Внутреннего телефона *</label>
+                        <input required type="text" id="inPhone">
+                    </div>
+                    <div class="form-group">
+                        <label for="room">№ Комнаты</label>
+                        <input type="text" id="room">
+                    </div>
+                    <div class="form-group">
+                        <label for="floor">Этаж</label>
+                        <input type="text" id="floor">
+                    </div>
+                    <div class="form-group">
+                        <label for="departmentModalSelect">Отдел *</label>
+                        <select required id="departmentModalSelect">
+                            <option value="">Выберите отдел</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="sort_order">Порядок сортировки</label>
+                        <input type="number" id="sort_order" value="0" min="0">
+                        <small style="color: #666; font-size: 12px;">Меньшее число = выше в списке</small>
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn-cancel" onclick="closeModal('contactModal')">Отмена</button>
+                        <button class="btn-add" type="submit">Сохранить</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Окно для добавления/редактирования отдела -->
+        <div class="modal" id="departmentModal">
+            <div class="modal-content">
+                <h2 id="modalDepartmentTitle">Добавить отдел</h2>
+                <form class="modal-form" id="departmentForm">
+                    <input type="hidden" id="departmentId">
+                    <div class="form-group">
+                        <label for="departmentName">Название *</label>
+                        <input required type="text" id="departmentName">
+                    </div>
+                    <div class="form-group">
+                        <label for="dept_sort_order">Порядок сортировки</label>
+                        <input type="number" id="dept_sort_order" value="0" min="0">
+                        <small style="color: #666; font-size: 12px;">Меньшее число = выше в списке</small>
+                    </div>
+                    <div class="btn-group" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <button type="button" class="btn-delete" id="deleteDepartmentBtn" style="display: none;">Удалить отдел</button>
+                        </div>
+                        <div>
+                            <button type="button" class="btn-cancel" onclick="closeModal('departmentModal')">Отмена</button>
+                            <button class="btn-add" type="submit">Сохранить</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Окно входа для админа -->
+        <div class="modal" id="adminModal">
+            <div class="modal-content">
+                <h2>Вход для администратора</h2>
+                <form class="modal-form" id="adminLoginForm">
+                    <div class="form-group">
+                        <label for="adminEmailInput">Email</label>
+                        <input id="adminEmailInput" required type="email">
+                    </div>
+                    <div class="form-group">
+                        <label for="adminPasswordInput">Пароль</label>
+                        <input required id="adminPasswordInput" type="password">
+                    </div>
+                    <div class="btn-group">
+                        <button type="button" class="btn-cancel" onclick="closeModal('adminModal')">Отмена</button>
+                        <button class="btn-add" type="submit">Вход</button>
+                    </div>
+                </form>
+                <div id="adminLoginError" style="color: #e74c3c; margin-top: 15px; display: none;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/firebase-config.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
